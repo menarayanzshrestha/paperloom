@@ -1,0 +1,110 @@
+{
+  "name": "paperloom",
+  "version": "0.1.0",
+  "description": "Generate real, paginated PDFs from structured data in Node.js and the browser, with identical layout in both.",
+  "author": "Narayan Shrestha",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12"
+  },
+  "keywords": [
+    "pdf",
+    "pdf-generation",
+    "table",
+    "invoice",
+    "report",
+    "receipt",
+    "pagination",
+    "devanagari",
+    "typescript"
+  ],
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
+    "./node": {
+      "import": {
+        "types": "./dist/esm/node/index.d.ts",
+        "default": "./dist/esm/node/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/node/index.d.ts",
+        "default": "./dist/cjs/node/index.js"
+      }
+    },
+    "./browser": {
+      "import": {
+        "types": "./dist/esm/browser/index.d.ts",
+        "default": "./dist/esm/browser/index.js"
+      },
+      "require": {
+        "types": "./dist/cjs/browser/index.d.ts",
+        "default": "./dist/cjs/browser/index.js"
+      }
+    },
+    "./plugins/*": {
+      "import": {
+        "types": "./dist/esm/plugins/*.d.ts",
+        "default": "./dist/esm/plugins/*.js"
+      },
+      "require": {
+        "types": "./dist/cjs/plugins/*.d.ts",
+        "default": "./dist/cjs/plugins/*.js"
+      }
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "coverage": "vitest run --coverage",
+    "test:browsers": "node test/browsers/run.mjs",
+    "test:perf": "node test/perf/run.mjs",
+    "test:consumers": "node test/consumers/run.mjs",
+    "examples": "node examples/run.mjs",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "bidi-js": "^1.1.0",
+    "fflate": "^0.8.4",
+    "fontkit": "^3.1.1",
+    "linebreak": "^2.2.0"
+  },
+  "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "^22.20.8",
+    "@types/pngjs": "^6.0.5",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@zxing/library": "^0.21.3",
+    "esbuild": "^0.28.2",
+    "fast-check": "^5.0.1",
+    "jsqr": "^1.4.0",
+    "pdfjs-dist": "^6.5.438",
+    "pixelmatch": "^8.0.0",
+    "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "qpdf-wasm-esm-embedded": "^1.1.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
