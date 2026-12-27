@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +10,7 @@ import { renderPage } from '../helpers/pdf.js';
 
 // Compares rendered pages with approved images. After an intended change: UPDATE_VISUAL=1 npx vitest run test/visual
 const update = process.env['UPDATE_VISUAL'] === '1';
-const dir = (name: string): string => new URL(`./${name}/`, import.meta.url).pathname;
+const dir = (name: string): string => fileURLToPath(new URL(`./${name}/`, import.meta.url));
 /** Share of pixels that may differ, to allow for antialiasing on other processors. */
 const TOLERANCE = 0.002;
 

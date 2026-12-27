@@ -20,6 +20,9 @@ export function download(pdf: PdfResult, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
+/** Some browsers never load a PDF in a frame and report nothing. The data is local, so loading is quick when it works. */
+const FRAME_TIMEOUT_MS = 3000;
+
 /**
  * Opens the print dialog. If the browser cannot print a PDF from a hidden frame, the PDF opens in a new tab instead.
  * Call it from a click handler, otherwise a popup blocker may stop the new tab.
@@ -37,7 +40,9 @@ export function print(pdf: PdfResult): Promise<void> {
     if (navigator.pdfViewerEnabled === false) return fallback();
     const frame = document.createElement('iframe');
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+    const timer = setTimeout(() => { frame.onload = null; frame.remove(); fallback(); }, FRAME_TIMEOUT_MS);
     frame.onload = () => {
+      clearTimeout(timer);
       try {
         frame.contentWindow!.focus();
         frame.contentWindow!.print();

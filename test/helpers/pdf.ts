@@ -1,7 +1,8 @@
+import { fileURLToPath } from 'node:url';
 import { createCanvas } from '@napi-rs/canvas';
 import { getDocument, OPS, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 
-const root = new URL('../../node_modules/pdfjs-dist/', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../node_modules/pdfjs-dist/', import.meta.url)).replaceAll('\\', '/');
 
 export async function open(bytes: Uint8Array): Promise<PDFDocumentProxy> {
   // pdf.js takes ownership of the array, so give it a copy.

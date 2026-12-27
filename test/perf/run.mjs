@@ -3,6 +3,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
+import { fileURLToPath } from 'node:url';
 
 const CASES = {
   '10,000 rows, fixed widths': { rows: 10_000, widths: true },
@@ -36,7 +37,7 @@ if (process.argv[2]) {
   console.log(`Node ${process.version}, ${cpus()[0].model}`);
   let failed = false;
   for (const [name, c] of Object.entries(CASES)) {
-    const r = spawnSync(process.execPath, ['--expose-gc', new URL(import.meta.url).pathname, name], { encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['--expose-gc', fileURLToPath(import.meta.url), name], { encoding: 'utf8' });
     if (r.status !== 0) { console.error(name, r.stderr); failed = true; continue; }
     const m = JSON.parse(r.stdout);
     const ok = m.ms <= (LIMIT_MS_PER_1000_ROWS * c.rows) / 1000 && m.peak - m.base <= LIMIT_MB;

@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { build } from 'esbuild';
 import * as playwright from 'playwright';
@@ -12,7 +13,7 @@ import { qr } from '../../dist/esm/plugins/qr.js';
 import { svg } from '../../dist/esm/plugins/svg.js';
 import { documents } from '../fixtures/docs.js';
 
-const root = new URL('../../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../', import.meta.url));
 const bundle = async (contents) => (await build({ stdin: { contents, resolveDir: root }, bundle: true, minify: true, format: 'esm', platform: 'browser', write: false, logLevel: 'error' })).outputFiles[0].text;
 // platform: 'browser' without externals fails on any Node module, so a successful build proves there is none.
 const core = await bundle(`export { createPdf } from './dist/esm/index.js';`);
@@ -78,6 +79,19 @@ async function check(name) {
     const [saved] = await Promise.all([page.waitForEvent('download'), page.evaluate(async () => window.download(await window.createPdf(window.documents.receipt, { plugins: window.plugins }), 'receipt.pdf'))]);
     const bytes = readFileSync(await saved.path());
     say(saved.suggestedFilename() === 'receipt.pdf' && bytes.subarray(0, 5).toString() === '%PDF-', `download() saved ${saved.suggestedFilename()}, ${bytes.length} bytes`);
+    const other = await browser.newPage();
+    await other.goto(origin);
+    await other.waitForFunction(() => window.ready === true);
+    const stuck = await other.evaluate(async () => {
+      let opened = 0;
+      window.open = () => { opened++; return window; };
+      Object.defineProperty(navigator, 'pdfViewerEnabled', { value: true, configurable: true });
+      for (const key of ['src', 'onload']) Object.defineProperty(HTMLIFrameElement.prototype, key, { set() {}, configurable: true });
+      const result = await Promise.race([window.print(await window.createPdf({ schemaVersion: 1, content: 'x' })).then(() => 'resolved', (e) => `rejected: ${e.message}`), new Promise((r) => setTimeout(() => r('timed out'), 8000))]);
+      return `${result}, ${opened} tab(s) opened`;
+    });
+    say(stuck === 'resolved, 1 tab(s) opened', `print() when the hidden frame never loads: ${stuck}`);
+    // Last, because Playwright's headless WebKit on macOS crashes soon after any PDF is shown in a frame.
     const printed = await page.evaluate(async () => {
       let opened = 0;
       window.open = () => { opened++; return window; };
