@@ -4,6 +4,10 @@
   "description": "Generate real, paginated PDFs from structured data in Node.js and the browser, with identical layout in both.",
   "author": "Narayan Shrestha",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/menarayanzshrestha/paperloom.git"
+  },
   "type": "module",
   "sideEffects": false,
   "engines": {
@@ -68,6 +72,7 @@
   },
   "files": [
     "dist",
+    "examples/*.mjs",
     "README.md",
     "CHANGELOG.md",
     "LICENSE",

@@ -63,8 +63,12 @@ export async function GET() {
 
 CommonJS works too: `const { createPdf } = require('paperloom')`.
 
-More complete examples are in [`examples/`](examples): an invoice, a 10,000 row report, a receipt and a wide landscape
-table. Run them with `npm run build && npm run examples`.
+The package includes four complete examples: an invoice, a 10,000 row report, a receipt and a wide landscape table. This
+command writes their PDFs to `examples/out` in the current folder, and the source is in `node_modules/paperloom/examples`:
+
+```sh
+node node_modules/paperloom/examples/run.mjs
+```
 
 ## API
 
@@ -294,4 +298,4 @@ After an intended visual change, run `UPDATE_VISUAL=1 npx vitest run test/visual
 
 ## License
 
-MIT, Narayan Shrestha. See also [third-party notices](THIRD-PARTY-NOTICES.md).
+MIT, Narayan Shrestha. See also `THIRD-PARTY-NOTICES.md` in the package.

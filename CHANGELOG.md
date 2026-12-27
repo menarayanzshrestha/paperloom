@@ -3,7 +3,7 @@
 This project follows [Semantic Versioning](https://semver.org). The document format has its own number, `schemaVersion`.
 A change that breaks existing documents gets a new schema version and a new major release.
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-27)
 
 First version.
 
