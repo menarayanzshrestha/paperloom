@@ -13,6 +13,7 @@ import { stack } from './stack.js';
 const RUNNING_GAP = 8;
 const MAX_PASSES = 4;
 const MIN_BODY = 20;
+const MAX_TOC_PASSES = 6;
 
 interface RunningSource { value: Running | RunningSet | undefined; perSection: boolean; path: string }
 interface ResolvedSection {
@@ -53,6 +54,9 @@ function pickRunning(source: RunningSource, page: number, first: boolean, last: 
  * Headers can depend on the page count, and the page count depends on header heights. So pages are filled using an assumed
  * total, then headers are measured with the real one. If any needs more room than was reserved, layout runs again. Reserved
  * heights only grow, and the last pass reserves the largest height on every page.
+ *
+ * A table of contents needs the headings and their pages. The first pass finds them and the next one makes room for them.
+ * That is settled before headers are looked at, because it moves the content that follows.
  */
 export async function renderDocument(doc: PdfDocument, ctx: LayoutContext, signal: AbortSignal | undefined): Promise<RenderedPage[]> {
   const sections = resolveSections(doc, ctx);
@@ -60,6 +64,8 @@ export async function renderDocument(doc: PdfDocument, ctx: LayoutContext, signa
   let floor = 0;
   let guess = 1;
   let yielded = Date.now();
+  const { headings } = ctx;
+  let tocPasses = 0;
 
   for (let pass = 1; ; pass++) {
     const pages: Page[] = [];
@@ -109,8 +115,19 @@ export async function renderDocument(doc: PdfDocument, ctx: LayoutContext, signa
       counts.push(index);
     }
 
-    // Measure every header and footer again, now that the totals are known.
     const total = pages.length;
+    if (headings.toc !== undefined) {
+      headings.restart();
+      pages.forEach((p, i) => { headings.startPage(i + 1); p.body.draw([], 0, 0); });
+      if (headings.update()) {
+        if (++tocPasses > MAX_TOC_PASSES) throw new PaperloomError('LAYOUT_ERROR', headings.toc, 'the headings keep changing, so the table of contents cannot be completed.', 'Make sure renderers always return the same content for the same row.');
+        guess = total;
+        pass--;
+        continue;
+      }
+    }
+
+    // Measure every header and footer again, now that the totals are known.
     let again = false;
     let tallest = floor;
     const finals = pages.map((p, i) => {
@@ -134,6 +151,8 @@ export async function renderDocument(doc: PdfDocument, ctx: LayoutContext, signa
       continue;
     }
 
+    if (headings.toc !== undefined && !headings.listed.length) ctx.warn('TOC_EMPTY', headings.toc, 'there are no headings to list in the table of contents.');
+    headings.restart();
     return pages.map((p, i): RenderedPage => {
       const s = sections[p.section]!;
       const { margin, width } = s.geometry;
@@ -143,6 +162,7 @@ export async function renderDocument(doc: PdfDocument, ctx: LayoutContext, signa
         info,
         draw() {
           const out: DrawOp[] = [];
+          headings.startPage(i + 1);
           p.body.draw(out, margin.left, margin.top + gapped(p.top));
           drawRunning(out, header, margin.left, margin.top);
           drawRunning(out, footer, margin.left, height - margin.bottom - (footer?.height ?? 0));

@@ -1,5 +1,6 @@
 import type { CreateOptions, DrawOp, Unit } from '../core/types.js';
 import { EPS } from '../core/units.js';
+import type { Headings } from './headings.js';
 import type { FontBook } from '../text/fontbook.js';
 import type { Style } from '../text/style.js';
 import type { ImageBook } from './images.js';
@@ -36,6 +37,8 @@ export interface LayoutContext {
   /** True for page level content, which gets default spacing between blocks. */
   readonly root: boolean;
   readonly style: Style;
+  /** Collects headings for bookmarks and tables of contents. */
+  readonly headings: Headings;
   /** Set in headers and footers, where {page} and {pages} are replaced. */
   readonly tokens?: { readonly page: number; readonly pages: number };
 }

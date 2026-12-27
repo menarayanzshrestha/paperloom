@@ -124,6 +124,7 @@ await createPdf(
 | `defaultStyle` | Text style for the whole document |
 | `header`, `footer` | See below |
 | `watermark` | `{ text, opacity, angle, style }` or `{ image, opacity }` |
+| `bookmarks` | `true` builds PDF bookmarks from the headings. Or `{ maxLevel, showPanel }`, where `showPanel` opens the bookmark panel with the document |
 | `metadata` | `title`, `author`, `subject`, `keywords`, `creator`, `language`, `createdAt` |
 
 **Lengths** are numbers or strings such as `'12mm'`. **Page sizes** are `A0` to `A10`, `B0` to `B10`, `Letter`, `Legal`,
@@ -141,6 +142,7 @@ A string is a paragraph. Everything else is an object with a `type`:
 | `image` | `src`, `width`, `height`, `fit`, `align`, `onMissing` |
 | `columns` | `columns`, `widths`, `gap` |
 | `stack` | `content`, to group blocks |
+| `toc` | A table of contents, see below |
 | `divider`, `spacer`, `pageBreak` | `line`; `height` |
 | `plugin` | `plugin` (its name), `props` |
 
@@ -149,6 +151,28 @@ Most blocks also accept `margin`, `keepTogether`, `keepWithNext`, `id`, and `bre
 
 **Text style:** `font`, `fontSize`, `bold`, `italic`, `color`, `background`, `underline`, `strike`, `lineHeight`,
 `letterSpacing`, `align`, `direction`, `language`. Cells add `padding`, `border` and `verticalAlign`.
+
+### Table of contents and bookmarks
+
+```js
+await createPdf({
+  schemaVersion: 1,
+  bookmarks: true,
+  content: [
+    { type: 'heading', level: 1, text: 'Contents', toc: false },
+    { type: 'toc' },
+    { type: 'heading', level: 1, text: 'Introduction', breakBefore: 'page' },
+    { type: 'heading', level: 2, text: 'A very long title about our goals', bookmark: 'Goals' },
+  ],
+});
+```
+
+Both are built from the headings, in the order they appear on the pages. Entries can be clicked, and page numbers are
+always right, however long the table of contents gets.
+
+- **`toc` fields:** `maxLevel` (3), `indent` per level (12 pt), `leader` (`true`, the dots), `style`, and `levelStyles`, a list of text styles starting with level 1.
+- **`heading` fields:** `toc: false` leaves it out of the table of contents, `bookmark: false` out of the bookmarks. `bookmark: 'Title'` gives the bookmark another title.
+- Headings in headers and footers are ignored. A `toc` can be at the top level, in a section or in a `stack`.
 
 ### Tables
 
@@ -262,7 +286,8 @@ A backend implements `begin`, `addPage` and `end`; see the `PdfBackend` type.
 - SVG supports paths, shapes, groups, transforms, fills, strokes and opacity. Text, gradients, clipping, filters and CSS are reported as errors. Line caps and joins are ignored, dash patterns are approximated, and opacity applies to each shape separately.
 
 **PDF features**
-- Not available: PDF/A, tagged (accessible) PDFs, encryption, signatures, forms, bookmarks, tables of contents, footnotes, or editing existing PDFs.
+- A table of contents shows plain page numbers, the same as `{page}`. Text styles inside a heading are not kept in it.
+- Not available: PDF/A, tagged (accessible) PDFs, encryption, signatures, forms, footnotes, or editing existing PDFs.
 
 **Environment**
 - The whole layout is kept in memory because page totals must be known first. `toStream` streams the finished file.

@@ -3,6 +3,15 @@
 This project follows [Semantic Versioning](https://semver.org). The document format has its own number, `schemaVersion`.
 A change that breaks existing documents gets a new schema version and a new major release.
 
+## 0.2.0 (2026-12-27)
+
+- New `toc` block: a table of contents with links and page numbers, built from the headings
+- New `bookmarks` option: PDF bookmarks built from the headings
+- `heading` accepts `toc: false`, `bookmark: false` and `bookmark: 'Other title'`
+- For custom backends: a new `bookmark` drawing operation, only sent when `bookmarks` is on, and `showBookmarks` in `begin()`
+
+Documents that do not use these features produce the same bytes as before.
+
 ## 0.1.0 (2026-12-27)
 
 First version.

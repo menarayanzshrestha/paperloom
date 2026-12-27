@@ -45,7 +45,17 @@ export interface Flow {
 export interface Span extends TextStyle { text: string; link?: string }
 export type Inline = string | Span | readonly (string | Span)[];
 export interface TextBlock extends Flow { type: 'text'; text: Inline; style?: TextStyle; orphans?: number; widows?: number }
-export interface HeadingBlock extends Flow { type: 'heading'; level: 1 | 2 | 3 | 4 | 5 | 6; text: Inline; style?: TextStyle }
+export type HeadingLevel = 1 | 2 | 3 | 4 | 5 | 6;
+export interface HeadingBlock extends Flow {
+  type: 'heading'; level: HeadingLevel; text: Inline; style?: TextStyle;
+  bookmark?: false | string;                                   // false = no bookmark, a string = another title
+  toc?: boolean;                                               // false = not in the table of contents
+}
+export interface TocBlock extends Flow {
+  type: 'toc'; maxLevel?: HeadingLevel;                        // default 3
+  indent?: Length; leader?: boolean; style?: TextStyle;
+  levelStyles?: readonly TextStyle[];                          // first item = level 1
+}
 export interface ImageBlock extends Flow {
   type: 'image'; src: string;                                  // asset name, data: URI or allow-listed URL
   width?: Length; height?: Length; fit?: 'contain' | 'cover' | 'fill';
@@ -91,7 +101,7 @@ export interface TableBlock extends Flow {
 }
 export type Block =
   | TextBlock | HeadingBlock | ImageBlock | ListBlock | TableBlock | ColumnsBlock | StackBlock
-  | DividerBlock | SpacerBlock | PageBreak | PluginBlock;
+  | DividerBlock | SpacerBlock | PageBreak | PluginBlock | TocBlock;
 export type Content = string | Block | readonly (string | Block)[];
 
 // ---------- running content ----------
@@ -113,6 +123,7 @@ export interface PdfDocument extends Omit<Section, 'content'> {
   schemaVersion: 1; unit?: Unit;
   metadata?: { title?: string; author?: string; subject?: string; keywords?: readonly string[]; creator?: string; language?: string; createdAt?: string };
   defaultStyle?: TextStyle;
+  bookmarks?: boolean | { maxLevel?: HeadingLevel; showPanel?: boolean }; // from headings; default off
   content?: Content; sections?: readonly Section[];            // sections = mixed sizes and orientations
 }
 
@@ -147,6 +158,7 @@ export type DrawOp =
   | { op: 'image'; image: string; x: number; y: number; width: number; height: number }
   | { op: 'link'; url: string; x: number; y: number; width: number; height: number }
   | { op: 'anchor'; id: string; x: number; y: number }
+  | { op: 'bookmark'; title: string; level: HeadingLevel; x: number; y: number }
   | { op: 'group'; matrix?: readonly [number, number, number, number, number, number]; opacity?: number; clip?: readonly [number, number, number, number]; children: readonly DrawOp[] };
 export interface PdfPlugin {
   name: string;
@@ -155,7 +167,7 @@ export interface PdfPlugin {
   draw(props: JsonValue, box: { width: number; height: number }): readonly DrawOp[];
 }
 export interface PdfBackend {
-  begin(info: { metadata: PdfDocument['metadata']; fonts: ReadonlyMap<string, Uint8Array>; images: ReadonlyMap<string, Uint8Array> }): void;
+  begin(info: { metadata: PdfDocument['metadata']; fonts: ReadonlyMap<string, Uint8Array>; images: ReadonlyMap<string, Uint8Array>; showBookmarks?: boolean }): void;
   addPage(page: { width: number; height: number; ops: readonly DrawOp[] }): void;
   end(): Uint8Array<ArrayBuffer>;
 }

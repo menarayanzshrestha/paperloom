@@ -63,6 +63,27 @@ export const documents = {
       { page: { size: 'Letter' }, content: [{ type: 'text', text: [{ text: 'Back to top', link: '#top' }] }, { type: 'pageBreak' }, 'Last'] },
     ],
   },
+  contents: {
+    schemaVersion: 1,
+    page: { size: 'A5' },
+    metadata: { title: 'Yearly report' },
+    bookmarks: { showPanel: true },
+    defaultStyle: { font: FONTS },
+    header: ({ page, totalPages }) => (page === 1 ? null : `Yearly report, ${page} of ${totalPages}`),
+    content: [
+      { type: 'heading', level: 1, text: 'Contents', toc: false },
+      { type: 'toc', levelStyles: [{ bold: true }, {}, { color: '#555555' }] },
+      ...Array.from({ length: 7 }, (_, c) => [
+        { type: 'heading', level: 1, text: c === 3 ? 'वार्षिक प्रतिवेदन' : `Chapter ${c + 1}`, breakBefore: 'page' },
+        ...[1, 2, 3].flatMap((s) => [
+          { type: 'heading', level: 2, text: s === 2 ? `A section with a title that is long enough to need a second line in the table of contents, number ${c + 1}.${s}` : `Section ${c + 1}.${s}` },
+          lorem.repeat(4 + c),
+          { type: 'heading', level: 3, text: `Details ${c + 1}.${s}` },
+          lorem.repeat(5),
+        ]),
+      ]).flat(),
+    ],
+  },
   receipt: {
     schemaVersion: 1,
     page: { size: 'Receipt80' },

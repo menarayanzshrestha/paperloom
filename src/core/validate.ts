@@ -204,9 +204,16 @@ const columnsBlock: Check = (v, p, c) => {
     fail(c, `${p}.widths`, `there are ${b['widths'].length} widths for ${b['columns'].length} columns.`, 'Give one width per column.');
 };
 
+const headingLevel = oneOf(1, 2, 3, 4, 5, 6);
 const BLOCKS: Readonly<Record<string, Check>> = {
   text: obj({ ...flow, type: str, text: inline, style: textStyle, orphans: num(1, 100, true), widows: num(1, 100, true) }, ['text']),
-  heading: obj({ ...flow, type: str, level: oneOf(1, 2, 3, 4, 5, 6), text: inline, style: textStyle }, ['level', 'text']),
+  heading: obj({ ...flow, type: str, level: headingLevel, text: inline, style: textStyle, toc: bool,
+    bookmark: is((b) => b === false || (typeof b === 'string' && b.trim() !== ''), 'false or a title', 'Pass false to leave the heading out, or a string to use another title.'),
+  }, ['level', 'text']),
+  toc: (v, p, c) => {
+    if (c.nested) fail(c, p, 'a table of contents is not allowed inside cells, lists, columns, headers or footers.', 'Move it to the top level or into a stack.');
+    obj({ ...flow, type: str, maxLevel: headingLevel, indent: length, leader: bool, style: textStyle, levelStyles: list(textStyle) })(v, p, c);
+  },
   image: obj({ ...flow, type: str, src: nonEmpty, width: positive, height: positive, fit: oneOf('contain', 'cover', 'fill'), align: oneOf('start', 'center', 'end'), alt: str, onMissing: oneOf('error', 'placeholder') }, ['src']),
   list: obj({
     ...flow, type: str, ordered: bool, start: num(0, 1e9, true),
@@ -249,6 +256,7 @@ const isoDate = is((v) => typeof v === 'string' && /^\d{4}-\d\d-\d\d(T\d\d:\d\d(
 const documentCheck = obj({
   schemaVersion: () => undefined, unit: oneOf('pt', 'mm', 'cm', 'in', 'px'),
   metadata: obj({ title: str, author: str, subject: str, keywords: list(str), creator: str, language: nonEmpty, createdAt: isoDate }),
+  bookmarks: (v, p, c) => { if (typeof v !== 'boolean') obj({ maxLevel: headingLevel, showPanel: bool })(v, p, c); },
   defaultStyle: textStyle, ...sectionFields, content, sections: list(obj({ ...sectionFields, content }, ['content']), 1),
 });
 

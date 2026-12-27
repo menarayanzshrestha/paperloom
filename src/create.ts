@@ -3,6 +3,7 @@ import { PaperloomError } from './core/errors.js';
 import { validate, isPlainObject } from './core/validate.js';
 import { PdfWriter } from './backend/pdf.js';
 import type { LayoutContext } from './layout/core.js';
+import { Headings } from './layout/headings.js';
 import { renderDocument } from './layout/document.js';
 import { ImageBook } from './layout/images.js';
 import { aborted, ResourceLoader } from './resources/load.js';
@@ -39,7 +40,7 @@ export async function createPdf(doc: PdfDocument, options: CreateOptions = {}): 
     const fonts = new FontBook(families, warn);
     const unit = doc.unit ?? 'pt';
     const style = mergeStyle(baseStyle(fonts), doc.defaultStyle, unit, fonts);
-    const ctx: LayoutContext = { unit, fonts, images, options, warn, root: true, style };
+    const ctx: LayoutContext = { unit, fonts, images, options, warn, root: true, style, headings: new Headings(doc.bookmarks) };
     const pages = await renderDocument(doc, ctx, signal);
     if (images.pending.size && round < 5) {
       // Renderers and header functions asked for remote images that could not be known up front.
@@ -53,7 +54,7 @@ export async function createPdf(doc: PdfDocument, options: CreateOptions = {}): 
     // Draw before begin(), because drawing headers and watermarks can still meet a font for the first time.
     const ready = pages.map((p) => p.draw);
     const backend = options.backend ?? new PdfWriter();
-    backend.begin({ metadata: doc.metadata, fonts: fonts.embedded(), images: images.bytes });
+    backend.begin({ metadata: doc.metadata, fonts: fonts.embedded(), images: images.bytes, showBookmarks: typeof doc.bookmarks === 'object' && doc.bookmarks.showPanel === true });
     for (let i = 0; i < pages.length; i++) {
       const { info } = pages[i]!;
       if (signal?.aborted) throw aborted(signal.reason);

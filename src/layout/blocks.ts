@@ -4,10 +4,12 @@ import { EPS, toPt } from '../core/units.js';
 import { breakLines, drawLine, prepare, type Line, type Paragraph, type TextSpan, type TextWarn } from '../text/paragraph.js';
 import { mergeStyle, type Style } from '../text/style.js';
 import { atomic, atTop, EMPTY, type Fragment, type Layout, type LayoutContext, type Placed } from './core.js';
+import { markHeading } from './headings.js';
 import { layoutList, measureList } from './list.js';
 import { rowOf, type RowCell } from './row.js';
 import { stack } from './stack.js';
 import { layoutTable, measureTable } from './table/table.js';
+import { layoutToc } from './toc.js';
 import { resolveTracks } from './tracks.js';
 
 type PathOp = Extract<DrawOp, { op: 'path' }>;
@@ -187,8 +189,9 @@ function guard<T>(fn: () => T, block: PluginBlock, path: string): T {
 
 export function layoutBlock(block: Block, width: number, ctx: LayoutContext, path: string): Layout {
   switch (block.type) {
-    case 'text':
-    case 'heading': return layoutText(block, width, ctx, path);
+    case 'text': return layoutText(block, width, ctx, path);
+    case 'heading': return markHeading(layoutText(block, width, ctx, path), block, ctx, path);
+    case 'toc': return layoutToc(block, width, ctx, path);
     case 'image': return layoutImage(block, width, ctx, path);
     case 'list': return layoutList(block, width, ctx, path);
     case 'table': return layoutTable(block, width, ctx, path);

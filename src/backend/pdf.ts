@@ -67,6 +67,7 @@ export class PdfWriter implements PdfBackend {
   readonly #images = new Map<string, { id: string; ref: number }>();
   readonly #states = new Map<string, string>();
   readonly #anchors = new Map<string, string>();
+  readonly #bookmarks: { title: string; level: number; dest: string }[] = [];
   #pagesRef = 0;
   #resourcesRef = 0;
 
@@ -107,14 +108,45 @@ export class PdfWriter implements PdfBackend {
     const info = this.#add(`<< ${fields.join(' ')} >>`);
     const names = [...this.#anchors.keys()].sort((a, b) => (utf16(a) < utf16(b) ? -1 : 1));
     const dests = names.length ? ` /Names << /Dests << /Names [${names.map((n) => `<${utf16(n)}> ${this.#anchors.get(n)!}`).join(' ')}] >> >>` : '';
+    const outlines = this.#outlines();
     const lang = m.language ? ` /Lang ${textString(m.language)}` : '';
-    const root = this.#add(`<< /Type /Catalog /Pages ${this.#pagesRef} 0 R${m.title ? ' /ViewerPreferences << /DisplayDocTitle true >>' : ''}${lang}${dests} >>`);
+    const root = this.#add(`<< /Type /Catalog /Pages ${this.#pagesRef} 0 R${m.title ? ' /ViewerPreferences << /DisplayDocTitle true >>' : ''}${lang}${dests}${outlines ? ` /Outlines ${outlines} 0 R${this.#info.showBookmarks ? ' /PageMode /UseOutlines' : ''}` : ''} >>`);
 
     const start = this.#size;
     const id = [0, 1, 2, 3].map((i) => (Math.imul(this.#hash ^ i, 0x01000193) >>> 0).toString(16).padStart(8, '0')).join('');
     const rows = this.#offsets.map((o, i) => (i === 0 ? '0000000000 65535 f \n' : `${String(o).padStart(10, '0')} 00000 n \n`)).join('');
     this.#write(latin(`xref\n0 ${this.#offsets.length}\n${rows}trailer\n<< /Size ${this.#offsets.length} /Root ${root} 0 R /Info ${info} 0 R /ID [<${id}> <${id}>] >>\nstartxref\n${start}\n%%EOF\n`));
     return concat(this.#chunks);
+  }
+
+  /** Writes the bookmarks as a tree. Every heading goes under the nearest earlier one with a higher rank. */
+  #outlines(): number | undefined {
+    if (!this.#bookmarks.length) return undefined;
+    interface Item { ref: number; parent: Item | undefined; children: Item[]; level: number }
+    const root: Item = { ref: this.#reserve(), parent: undefined, children: [], level: 0 };
+    let last = root;
+    const items = this.#bookmarks.map(({ level }) => {
+      let parent = last;
+      while (parent.level >= level) parent = parent.parent!;
+      last = { ref: this.#reserve(), parent, children: [], level };
+      parent.children.push(last);
+      return last;
+    });
+    const ends = (i: Item): string => `/First ${i.children[0]!.ref} 0 R /Last ${i.children[i.children.length - 1]!.ref} 0 R`;
+    this.#object(root.ref, `<< /Type /Outlines ${ends(root)} /Count ${root.children.length} >>`);
+    const place = new Map<Item, number>();
+    for (const i of [root, ...items]) i.children.forEach((c, n) => place.set(c, n));
+    items.forEach((item, n) => {
+      const { title, dest } = this.#bookmarks[n]!;
+      const siblings = item.parent!.children;
+      const at = place.get(item)!;
+      const prev = at > 0 ? ` /Prev ${siblings[at - 1]!.ref} 0 R` : '';
+      const next = at < siblings.length - 1 ? ` /Next ${siblings[at + 1]!.ref} 0 R` : '';
+      // A negative count means that the children are there, but folded away at first.
+      const inner = item.children.length ? ` ${ends(item)} /Count ${-item.children.length}` : '';
+      this.#object(item.ref, `<< /Title ${textString(title)} /Parent ${item.parent!.ref} 0 R${prev}${next}${inner} /Dest ${dest} >>`);
+    });
+    return root.ref;
   }
 
   // ---------- objects ----------
@@ -180,6 +212,11 @@ export class PdfWriter implements PdfBackend {
           const box = [Math.min(a[0], b[0]), h - Math.max(a[1], b[1]), Math.max(a[0], b[0]), h - Math.min(a[1], b[1])].map(num).join(' ');
           const action = op.url.startsWith('#') ? `/S /GoTo /D <${utf16(op.url.slice(1))}>` : `/S /URI /URI ${textString(encodeUrl(op.url))}`;
           page.annots.push(this.#add(`<< /Type /Annot /Subtype /Link /Rect [${box}] /Border [0 0 0] /F 4 /A << ${action} >> >>`));
+          break;
+        }
+        case 'bookmark': {
+          const [, y] = point(page.matrix, op.x, op.y);
+          this.#bookmarks.push({ title: op.title, level: op.level, dest: `[${page.ref} 0 R /XYZ null ${num(page.height - y)} null]` });
           break;
         }
         case 'anchor': {

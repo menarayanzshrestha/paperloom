@@ -1,6 +1,6 @@
 {
   "name": "paperloom",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Generate real, paginated PDFs from structured data in Node.js and the browser, with identical layout in both.",
   "author": "Narayan Shrestha",
   "license": "MIT",
