@@ -38,7 +38,7 @@ describe('measurement', () => {
   });
   it('rejects unusable fonts', () => {
     expect(() => parseFont(new Uint8Array(100), 'f')).toThrow(/could not be read/);
-    expect(() => parseFont(new TextEncoder().encode('wOF2xxxxxxx'), 'f')).toThrow(/WOFF2/);
+    expect(() => parseFont(new TextEncoder().encode('ttcfxxxxxxx'), 'f')).toThrow(/collection/);
     expect(() => parseFont(latinBytes.slice(0, 500), 'f')).toThrow(/could not be read/);
     expect(() => book.chain('Nope', false, false)).toThrow(/unknown font "Nope"/);
   });

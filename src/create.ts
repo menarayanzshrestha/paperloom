@@ -9,6 +9,7 @@ import { ImageBook } from './layout/images.js';
 import { aborted, ResourceLoader } from './resources/load.js';
 import { FontBook, type LoadedFamily } from './text/fontbook.js';
 import { baseStyle, mergeStyle } from './text/style.js';
+import { unpackFont } from './text/woff.js';
 
 const MAX_WARNINGS = 200;
 const OPTION_KEYS = ['fonts', 'images', 'resources', 'plugins', 'backend', 'formatters', 'renderers', 'onMissingGlyph', 'signal'];
@@ -80,11 +81,11 @@ async function loadFonts(fonts: Readonly<Record<string, FontFamily>>, loader: Re
   const out = new Map<string, LoadedFamily>();
   await Promise.all(Object.keys(fonts).map(async (name) => {
     const family = fonts[name]!;
-    if (!isPlainObject(family) || family.regular === undefined) throw new PaperloomError('FONT_ERROR', `fonts.${name}`, 'the family has no regular font.', 'Pass { regular: <TTF or OTF data> }.');
+    if (!isPlainObject(family) || family.regular === undefined) throw new PaperloomError('FONT_ERROR', `fonts.${name}`, 'the family has no regular font.', 'Pass { regular: <TTF, OTF, WOFF or WOFF2 data> }.');
     const variants = ['regular', 'bold', 'italic', 'boldItalic'] as const;
     const loaded: Partial<Record<(typeof variants)[number], Uint8Array>> = {};
     out.set(name, loaded);
-    await Promise.all(variants.map(async (v) => { if (family[v] !== undefined) loaded[v] = await loader.load(family[v], `fonts.${name}.${v}`); }));
+    await Promise.all(variants.map(async (v) => { if (family[v] !== undefined) loaded[v] = await unpackFont(await loader.load(family[v], `fonts.${name}.${v}`), `fonts.${name}.${v}`); }));
   }));
   return out;
 }

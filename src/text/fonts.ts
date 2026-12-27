@@ -107,15 +107,14 @@ export function parseFont(bytes: Uint8Array, path: string): Font {
     registered = true;
   }
   const magic = String.fromCharCode(...bytes.subarray(0, 4));
-  const other = ({ wOFF: 'WOFF', wOF2: 'WOFF2', ttcf: 'a TrueType collection' } as Record<string, string | undefined>)[magic];
-  if (other) throw new PaperloomError('FONT_ERROR', path, `the font is ${other}, which is not supported.`, 'Convert it to a single TTF or OTF file.');
+  if (magic === 'ttcf') throw new PaperloomError('FONT_ERROR', path, 'the font is a TrueType collection, which is not supported.', 'Extract the font you need as a single TTF or OTF file.');
   try {
     font = create(bytes as Parameters<typeof create>[0]) as Font;
     // Tables are read lazily, so touch what we need now to report damage early.
     if (!(font.unitsPerEm > 0) || !(font.numGlyphs > 0) || !Number.isFinite(font.ascent + font.descent)) throw new Error('missing metrics');
     font.layout('A');
   } catch (cause) {
-    throw new PaperloomError('FONT_ERROR', path, 'the font could not be read.', 'Check that the data is a complete TTF or OTF file.', { cause });
+    throw new PaperloomError('FONT_ERROR', path, 'the font could not be read.', 'Check that the data is a complete TTF, OTF, WOFF or WOFF2 file.', { cause });
   }
   parsed.set(bytes, font);
   return font;

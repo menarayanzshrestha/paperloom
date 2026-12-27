@@ -25,7 +25,9 @@ const project = async (name, files, packages = []) => {
   await run(dir, 'npm', 'install', '--no-audit', '--no-fund', '--silent', tarball, ...packages);
   return dir;
 };
-const DOC = `{ schemaVersion: 1, content: [{ type: 'heading', level: 1, text: 'Consumer' }, { type: 'table', columns: [{ key: 'a', header: 'A' }], data: [{ a: 1 }, { a: 2 }] }, { type: 'plugin', plugin: 'qr', props: { value: 'x' } }] }`;
+// A WOFF2 font, because its decoder is loaded on demand and a bundler has to get that right.
+const FONT = `data:font/woff2;base64,${readFileSync(join(root, 'test/fonts/NotoSans-Subset.woff2')).toString('base64')}`;
+const DOC = `{ schemaVersion: 1, defaultStyle: { font: 'W' }, content: [{ type: 'heading', level: 1, text: 'Consumer' }, { type: 'table', columns: [{ key: 'a', header: 'A' }], data: [{ a: 1 }, { a: 2 }] }, { type: 'plugin', plugin: 'qr', props: { value: 'x' } }] }`;
 const assertPdf = (b) => { if (Buffer.from(b.subarray(0, 5)).toString() !== '%PDF-' || !Buffer.from(b.subarray(-6)).toString().includes('%%EOF')) throw new Error('not a PDF'); return `${b.length} byte PDF`; };
 
 async function inBrowser(dir, path = '/') {
@@ -53,7 +55,7 @@ const CLIENT = `
 import { createPdf } from 'paperloom';
 import { download } from 'paperloom/browser';
 import { qr } from 'paperloom/plugins/qr';
-createPdf(${DOC}, { plugins: [qr()] }).then((pdf) => {
+createPdf(${DOC}, { plugins: [qr()], fonts: { W: { regular: '${FONT}' } } }).then((pdf) => {
   if (typeof download !== 'function') throw new Error('download is missing');
   const b = pdf.toUint8Array();
   document.body.dataset.pdf = String.fromCharCode(...b.slice(0, 5)) + ' ' + b.length;
@@ -63,7 +65,7 @@ const HTML = (src, type) => `<!doctype html><html><body><script ${type} src="${s
 const TESTS = {
   async esm() {
     const dir = await project('esm', { 'main.mjs': `import { createPdf, PaperloomError } from 'paperloom'; import { toFile } from 'paperloom/node'; import { qr } from 'paperloom/plugins/qr';
-      await toFile(await createPdf(${DOC}, { plugins: [qr()] }), 'out.pdf');
+      await toFile(await createPdf(${DOC}, { plugins: [qr()], fonts: { W: { regular: '${FONT}' } } }), 'out.pdf');
       try { qr().validate({}, 'p'); } catch (e) { if (!(e instanceof PaperloomError)) throw new Error('plugins use another error class'); }` });
     await run(dir, 'node', 'main.mjs');
     return assertPdf(readFileSync(join(dir, 'out.pdf')));
@@ -71,7 +73,7 @@ const TESTS = {
   async cjs() {
     const dir = await project('cjs', { 'main.cjs': `const { createPdf, PaperloomError } = require('paperloom'); const { toFile } = require('paperloom/node'); const { qr } = require('paperloom/plugins/qr');
       try { qr().validate({}, 'p'); } catch (e) { if (!(e instanceof PaperloomError)) throw new Error('plugins use another error class'); }
-      createPdf(${DOC}, { plugins: [qr()] }).then((pdf) => toFile(pdf, 'out.pdf'));` });
+      createPdf(${DOC}, { plugins: [qr()], fonts: { W: { regular: '${FONT}' } } }).then((pdf) => toFile(pdf, 'out.pdf'));` });
     await run(dir, 'node', 'main.cjs');
     return assertPdf(readFileSync(join(dir, 'out.pdf')));
   },
@@ -103,7 +105,7 @@ const TESTS = {
       'app/layout.js': `export default function Layout({ children }) { return <html><body>{children}</body></html>; }`,
       'app/page.js': `'use client';\nimport { useEffect } from 'react';\nexport default function Page() { useEffect(() => { import('./client.js'); }, []); return <p>client</p>; }`,
       'app/client.js': CLIENT,
-      'app/pdf/route.js': `import { createPdf } from 'paperloom'; import { qr } from 'paperloom/plugins/qr';\nexport const dynamic = 'force-dynamic';\nexport async function GET() { const pdf = await createPdf(${DOC}, { plugins: [qr()] }); return new Response(pdf.toBlob()); }`,
+      'app/pdf/route.js': `import { createPdf } from 'paperloom'; import { qr } from 'paperloom/plugins/qr';\nexport const dynamic = 'force-dynamic';\nexport async function GET() { const pdf = await createPdf(${DOC}, { plugins: [qr()], fonts: { W: { regular: '${FONT}' } } }); return new Response(pdf.toBlob()); }`,
     }, ['next', 'react', 'react-dom']);
     await run(dir, 'npx', 'next', 'build');
     const port = 20000 + Math.floor(Math.random() * 20000);

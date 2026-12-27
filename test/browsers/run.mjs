@@ -18,7 +18,11 @@ const bundle = async (contents) => (await build({ stdin: { contents, resolveDir:
 // platform: 'browser' without externals fails on any Node module, so a successful build proves there is none.
 const core = await bundle(`export { createPdf } from './dist/esm/index.js';`);
 if (/["']node:|require\(["'](fs|path|http|https|dns|net|stream|buffer)["']\)/.test(core.replace(/["']node:(dns|http|https|net)["']/g, ''))) throw new Error('the browser bundle mentions a Node module');
-console.log(`core browser bundle: ${(core.length / 1024).toFixed(0)} KB minified, ${(gzipSync(core).length / 1024).toFixed(0)} KB gzipped`);
+// Apps split their code, so the WOFF2 decoder is a file of its own that is only downloaded when it is needed.
+const split = (await build({ stdin: { contents: `export { createPdf } from './dist/esm/index.js';`, resolveDir: root }, bundle: true, minify: true, splitting: true, format: 'esm', platform: 'browser', write: false, outdir: '/', metafile: true, logLevel: 'error' }));
+const kb = (files) => `${(files.reduce((n, f) => n + f.contents.length, 0) / 1024).toFixed(0)} KB minified, ${(files.reduce((n, f) => n + gzipSync(f.contents).length, 0) / 1024).toFixed(0)} KB gzipped`;
+const later = split.outputFiles.filter((f) => f.path.includes('woff2'));
+console.log(`core browser bundle: ${kb(split.outputFiles.filter((f) => !later.includes(f)))}; only for WOFF2 fonts: ${kb(later)}`);
 
 const app = await bundle(`
   import { createPdf } from './dist/esm/index.js';
@@ -35,7 +39,7 @@ const file = (n) => new Uint8Array(readFileSync(`${root}test/fonts/${n}`));
 const server = createServer((req, res) => {
   if (req.url === '/') res.writeHead(200, { 'content-type': 'text/html' }).end('<!doctype html><script type="module" src="/app.js"></script>');
   else if (req.url === '/app.js') res.writeHead(200, { 'content-type': 'text/javascript' }).end(app);
-  else if (/^\/fonts\/[\w-]+\.(ttf|otf)$/.test(req.url)) res.end(file(req.url.slice(7)));
+  else if (/^\/fonts\/[\w-]+\.(ttf|otf|woff2)$/.test(req.url)) res.end(file(req.url.slice(7)));
   else res.writeHead(404).end();
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -47,6 +51,8 @@ for (const [name, doc] of Object.entries(documents)) {
   const pdf = await createPdf(doc, { fonts: nodeFonts, plugins: [qr(), barcode(), svg()] });
   expected[name] = { hash: createHash('sha256').update(pdf.toUint8Array()).digest('hex'), pages: pdf.pages };
 }
+
+const webFont = createHash('sha256').update((await createPdf({ schemaVersion: 1, defaultStyle: { font: 'W' }, content: 'Web font' }, { fonts: { W: { regular: file('NotoSans-Subset.woff2') } } })).toUint8Array()).digest('hex');
 
 async function check(name) {
   const lines = [];
@@ -74,6 +80,11 @@ async function check(name) {
       const layout = JSON.stringify(actual[doc].pages) === JSON.stringify(e.pages);
       say(layout && actual[doc].hash === e.hash, `${doc}: ${e.pages.length} page(s), ${actual[doc].hash === e.hash ? 'bytes identical to Node' : layout ? 'same pages but different bytes' : 'different layout'}`);
     }
+    const woff2 = await page.evaluate(async (o) => {
+      const pdf = await window.createPdf({ schemaVersion: 1, defaultStyle: { font: 'W' }, content: 'Web font' }, { fonts: { W: { regular: `${o}/fonts/NotoSans-Subset.woff2` } }, resources: { allow: [o] } });
+      return [...new Uint8Array(await crypto.subtle.digest('SHA-256', pdf.toUint8Array()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    }, origin);
+    say(woff2 === webFont, `WOFF2 font from a URL: bytes ${woff2 === webFont ? 'identical to Node' : 'differ'}`);
     const blocked = await page.evaluate((o) => window.createPdf({ schemaVersion: 1, content: { type: 'image', src: `${o}/x.png` } }).then(() => 'none', (e) => e.code), origin);
     say(blocked === 'RESOURCE_BLOCKED', `remote images are blocked by default (${blocked})`);
     const [saved] = await Promise.all([page.waitForEvent('download'), page.evaluate(async () => window.download(await window.createPdf(window.documents.receipt, { plugins: window.plugins }), 'receipt.pdf'))]);

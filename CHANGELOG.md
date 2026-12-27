@@ -3,6 +3,12 @@
 This project follows [Semantic Versioning](https://semver.org). The document format has its own number, `schemaVersion`.
 A change that breaks existing documents gets a new schema version and a new major release.
 
+## 0.3.0 (2026-12-27)
+
+- Fonts can be WOFF and WOFF2, also from a URL
+- Damaged fonts, and fonts that unpack to more than 100 MB, give a `FONT_ERROR` that names the field
+- `brotli` is now a direct dependency. It was already installed as part of `fontkit`
+
 ## 0.2.0 (2026-12-27)
 
 - New `toc` block: a table of contents with links and page numbers, built from the headings

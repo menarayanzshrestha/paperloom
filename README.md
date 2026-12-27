@@ -203,7 +203,7 @@ The space for headers is measured, so they never overlap the content.
 
 | Option | Meaning |
 |---|---|
-| `fonts` | `{ Name: { regular, bold, italic, boldItalic } }`: TTF or OTF data, or a URL |
+| `fonts` | `{ Name: { regular, bold, italic, boldItalic } }`: TTF, OTF, WOFF or WOFF2 data, or a URL |
 | `images` | `{ name: data }`, used by `src: 'name'` |
 | `resources` | Rules for remote files, see below |
 | `plugins` | Plugins to use |
@@ -225,6 +225,10 @@ await createPdf(
 ```
 
 Only the characters you use are embedded.
+
+Fonts can be TTF, OTF, WOFF or WOFF2. Web fonts from services such as Google Fonts often come as one file per script, so a
+"latin" file has no Devanagari letters. Add each file as its own font and list them all, as above. In browsers, the WOFF2
+decoder (60 KB gzipped) is only downloaded when a WOFF2 font is used, if your bundler splits code.
 
 ### Remote files
 
@@ -271,7 +275,7 @@ A backend implements `begin`, `addPage` and `end`; see the `PdfBackend` type.
 - Thai, Lao, Khmer and Burmese only wrap at spaces, because finding word breaks needs a dictionary. You get a warning. Burmese also has no script-specific shaping.
 - Copying text: Devanagari and single-font Arabic and Hebrew copy correctly in pdf.js (Firefox). When a right-to-left line mixes fonts, the order of the copied parts depends on the viewer.
 - Some OpenType fonts with PostScript outlines (`.otf`) rely on a PDF feature (`ActualText`) that not every viewer supports when copying complex scripts. Prefer TTF.
-- No hyphenation (soft hyphens work), vertical text, color emoji or variable font axes. WOFF, WOFF2 and TTC files must be converted.
+- No hyphenation (soft hyphens work), vertical text, color emoji or variable font axes. TTC and WOFF2 collections must be split into single fonts.
 - If a bold or italic font is missing, the regular one is used, with a warning.
 - Built-in fonts are not embedded, so their exact look depends on the viewer.
 
@@ -292,7 +296,7 @@ A backend implements `begin`, `addPage` and `end`; see the `PdfBackend` type.
 **Environment**
 - The whole layout is kept in memory because page totals must be known first. `toStream` streams the finished file.
 - `print()` cannot skip the print dialog. Some browsers open the PDF in a new tab instead.
-- WebKit is tested through Playwright, which is close to Safari but not the same.
+- Every release is tested in WebKit through Playwright, which is close to Safari but not the same. Safari itself is only checked by hand, last with version 26.3.
 - On Node.js 22.12, `require('paperloom')` prints an experimental warning about ES modules. `import` does not.
 
 ## Performance
